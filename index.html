@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seguimiento Cronograma de actividades - Equipo BI</title>
+    
+    <!-- External Dependencies -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;900&display=swap" rel="stylesheet">
+    
+    <!-- Local Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-100">
+
+    <!-- Header Section -->
+    <header class="glass-header text-white p-8 shadow-xl">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-black tracking-widest uppercase">Seguimiento Cronograma</h1>
+                <p class="text-slate-400 text-xs mt-1 font-medium italic">Equipo Business Intelligence</p>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="text-right">
+                    <p id="last-update" class="text-[10px] font-mono text-indigo-300 uppercase tracking-widest"></p>
+                </div>
+                <button onclick="intentarCargar()" class="bg-indigo-600 hover:bg-indigo-500 px-8 py-3 rounded-2xl text-sm font-black shadow-lg shadow-indigo-900/20 transition-all border border-indigo-400/30">
+                    🔄 SINCRONIZAR DATOS
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-[1400px] mx-auto flex justify-center md:justify-start gap-12 px-8">
+            <button onclick="cambiarVista('actividades')" id="tab-actividades" class="nav-tab py-5 text-xs font-black text-slate-500 hover:text-indigo-600 active tracking-[0.2em] uppercase transition-all">📋 Actividades</button>
+            <button onclick="cambiarVista('gantt')" id="tab-gantt" class="nav-tab py-5 text-xs font-black text-slate-500 hover:text-indigo-600 tracking-[0.2em] uppercase transition-all">📅 Diagrama Gantt</button>
+            <button onclick="cambiarVista('stats')" id="tab-stats" class="nav-tab py-5 text-xs font-black text-slate-500 hover:text-indigo-600 tracking-[0.2em] uppercase transition-all">📊 Estadísticas</button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-[1400px] mx-auto p-4 md:p-8">
+        
+        <!-- Activities View -->
+        <section id="vista-actividades" class="space-y-6">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap gap-6 items-center">
+                <div class="flex items-center gap-3">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Equipo:</span>
+                    <select id="filter-equipo" onchange="renderizarTabla()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="ALL">TODOS</option>
+                        <option value="BACK">BACKEND</option>
+                        <option value="FRONT">FRONTEND</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Estado:</span>
+                    <select id="filter-estado" onchange="renderizarTabla()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="ALL">TODOS</option>
+                        <option value="Completado">COMPLETADO</option>
+                        <option value="En Proceso">EN PROCESO</option>
+                        <option value="Pendiente">PENDIENTE</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-3 border-l pl-6">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest text-indigo-600">Alertas:</span>
+                    <select id="filter-alerta" onchange="renderizarTabla()" class="bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500 text-indigo-700">
+                        <option value="ALL">TODOS</option>
+                        <option value="VENCIDO">ACTIVIDADES VENCIDAS</option>
+                        <option value="PROXIMO">ACTIVIDADES PRÓXIMAS A VENCER (≤ 3 DÍAS)</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-[2.5rem] shadow-xl border border-slate-200 overflow-hidden">
+                <table class="w-full text-left border-collapse" id="main-table">
+                    <thead class="bg-slate-50 text-slate-400 text-[10px] uppercase font-black tracking-widest border-b border-slate-200">
+                        <tr>
+                            <th class="px-6 py-5 sortable" onclick="ordenarPor(0)">ID ↑↓</th>
+                            <th class="px-6 py-5 sortable" onclick="ordenarPor(1)">Equipo ↑↓</th>
+                            <th class="px-6 py-5 sortable" onclick="ordenarPor(2)">Actividad ↑↓</th>
+                            <th class="px-6 py-5 sortable" onclick="ordenarPor(4)">Inicio ↑↓</th>
+                            <th class="px-6 py-5 sortable" onclick="ordenarPor(5)">Fin ↑↓</th>
+                            <th class="px-6 py-5">Estado</th>
+                            <th class="px-6 py-5 text-right sortable" onclick="ordenarPor(8)">Progreso ↑↓</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-cuerpo" class="divide-y divide-slate-100 text-sm text-slate-600"></tbody>
+                </table>
+                <div id="mensaje-vacio" class="hidden p-20 text-center text-slate-400 font-medium">
+                    <p class="text-4xl mb-4">🔍</p>
+                    No hay actividades que coincidan con los filtros seleccionados.
+                </div>
+            </div>
+        </section>
+
+        <!-- Gantt View -->
+        <section id="vista-gantt" class="hidden">
+            <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-200">
+                <h2 class="text-2xl font-black text-slate-800 mb-8 flex items-center gap-3">
+                    <span class="w-2 h-8 bg-indigo-600 rounded-full"></span>
+                    Cronograma de Ejecución Temporal
+                </h2>
+                <div id="gantt_div" class="chart-container overflow-x-auto"></div>
+            </div>
+        </section>
+
+        <!-- Statistics View -->
+        <section id="vista-stats" class="hidden space-y-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white p-8 rounded-[2.5rem] shadow-lg border border-slate-200">
+                    <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-6">Estado General</h3>
+                    <div id="pie_estado" class="chart-container"></div>
+                </div>
+                <div class="bg-white p-8 rounded-[2.5rem] shadow-lg border border-slate-200">
+                    <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-6">Carga por Responsable</h3>
+                    <div id="bar_responsable" class="chart-container"></div>
+                </div>
+            </div>
+
+            <!-- Detail Panel -->
+            <div id="detalle-stats" class="hidden bg-white border border-slate-200 rounded-[2.5rem] p-10 shadow-2xl transition-all">
+                <div class="flex justify-between items-center mb-6">
+                    <h4 id="titulo-detalle" class="text-xl font-black text-slate-800 uppercase tracking-tighter"></h4>
+                    <button onclick="cerrarDetalle()" class="text-slate-400 hover:text-indigo-600 text-xs font-bold underline">Cerrar Detalle ×</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left" id="detail-table">
+                        <thead class="text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-100">
+                            <tr>
+                                <th class="py-4 px-4 sortable" onclick="ordenarDetalle(2)">Actividad ↑↓</th>
+                                <th class="py-4 px-4 sortable" onclick="ordenarDetalle(5)">Fin ↑↓</th>
+                                <th class="py-4 px-4">Plazo</th>
+                                <th class="py-4 px-4 sortable" onclick="ordenarDetalle(3)">Responsable ↑↓</th>
+                                <th class="py-4 px-4 text-right sortable" onclick="ordenarDetalle(8)">Avance ↑↓</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-detalle" class="text-slate-600 text-sm divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Local Scripts -->
+    <script src="script.js"></script>
+</body>
+</html>
